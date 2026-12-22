@@ -72,6 +72,29 @@ module SOLIDserver
     end
 
     class << self
+      def add(cidr, site:, subnet_name:, is_terminal:, parent_subnet_id: nil, api_endpoint: SOLIDserver.api_endpoint, **params)
+        unless parent_subnet_id
+          parent_subnet = get_subnet_for_ip(cidr, site: site, is_terminal: false)
+          raise 'No parent subnet found' unless parent_subnet
+
+          parent_subnet_id = parent_subnet.fields['subnet_id']
+        end
+
+        network = SolidServerIPAddr.new(cidr)
+
+        api_params = {
+          site_name: site,
+          subnet_name: subnet_name,
+          subnet_addr: network.net_addr.to_s,
+          subnet_prefix: network.mask_to_cidr,
+          is_terminal: is_terminal ? 1 : 0,
+          add_flag: 'new_only',
+          parent_subnet_id: parent_subnet_id
+        }.merge(params)
+
+        api_endpoint.ip_subnet_add('post', api_params)
+      end
+
       def get_subnet_for_ip(ip, site:, is_terminal: true)
         get_subnets_for_ip(ip, site: site, is_terminal: is_terminal, limit: 1).first
       end
